@@ -3,12 +3,18 @@ package com.example.goback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.command.CommandBase;
+import net.minecraft.command.CommandException;
+import net.minecraft.command.ICommandSender;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.util.MathHelper;
+import net.minecraftforge.client.ClientCommandHandler;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.fml.client.registry.ClientRegistry;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.common.event.FMLInitializationEvent;
+import net.minecraftforge.fml.common.event.FMLPreInitializationEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.InputEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
@@ -21,9 +27,10 @@ public class GoBackMod {
 
     public static final String MODID = "goback";
 
-    // Ziel: Mitte des Blocks X=60, Z=63 (Höhe egal)
-    private static final double TARGET_X = 60.5;
-    private static final double TARGET_Z = 63.5;
+    // Ziel-Block (Höhe egal), änderbar mit /goback <x> <z>
+    private int targetX = 60;
+    private int targetZ = 63;
+    private Configuration config;
 
     private static final double STOP_DISTANCE = 0.3;  // hier stehen bleiben
     private static final double START_DISTANCE = 0.6; // ab hier wieder loslaufen
@@ -36,9 +43,19 @@ public class GoBackMod {
     private boolean swimming = false;
 
     @Mod.EventHandler
+    public void preInit(FMLPreInitializationEvent event) {
+        config = new Configuration(event.getSuggestedConfigurationFile());
+        config.load();
+        targetX = config.get("ziel", "x", targetX).getInt();
+        targetZ = config.get("ziel", "z", targetZ).getInt();
+        if (config.hasChanged()) config.save();
+    }
+
+    @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         ClientRegistry.registerKeyBinding(toggleKey);
         MinecraftForge.EVENT_BUS.register(this);
+        ClientCommandHandler.instance.registerCommand(new GoBackCommand());
     }
 
     @SubscribeEvent
@@ -68,8 +85,8 @@ public class GoBackMod {
         }
         if (mc.isGamePaused()) return;
 
-        double dx = TARGET_X - mc.thePlayer.posX;
-        double dz = TARGET_Z - mc.thePlayer.posZ;
+        double dx = targetX + 0.5 - mc.thePlayer.posX;
+        double dz = targetZ + 0.5 - mc.thePlayer.posZ;
         double distance = Math.sqrt(dx * dx + dz * dz);
 
         if (distance <= STOP_DISTANCE || (!walking && distance < START_DISTANCE)) {
@@ -98,6 +115,42 @@ public class GoBackMod {
             if (mc.thePlayer.onGround && mc.thePlayer.isCollidedHorizontally) {
                 mc.thePlayer.jump();
             }
+        }
+    }
+
+    // /goback zeigt das Ziel, /goback <x> <z> setzt es
+    private class GoBackCommand extends CommandBase {
+        @Override
+        public String getCommandName() {
+            return "goback";
+        }
+
+        @Override
+        public String getCommandUsage(ICommandSender sender) {
+            return "/goback <x> <z>";
+        }
+
+        @Override
+        public boolean canCommandSenderUseCommand(ICommandSender sender) {
+            return true;
+        }
+
+        @Override
+        public void processCommand(ICommandSender sender, String[] args) throws CommandException {
+            if (args.length == 2) {
+                int x = parseInt(args[0]);
+                int z = parseInt(args[1]);
+                targetX = x;
+                targetZ = z;
+                config.get("ziel", "x", 60).set(x);
+                config.get("ziel", "z", 63).set(z);
+                config.save();
+            } else if (args.length != 0) {
+                sender.addChatMessage(new ChatComponentText("[Go Back] /goback <x> <z>"));
+                return;
+            }
+            sender.addChatMessage(new ChatComponentText(
+                    "[Go Back] Ziel: X=" + targetX + " Z=" + targetZ));
         }
     }
 
