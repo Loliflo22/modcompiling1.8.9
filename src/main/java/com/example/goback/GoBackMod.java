@@ -95,12 +95,15 @@ public class GoBackMod {
         }
         walking = true;
 
-        // In Richtung Ziel drehen
+        // Kamera bleibt unverändert: Winkel zum Ziel relativ zur Blickrichtung
         float targetYaw = (float) (Math.atan2(dz, dx) * 180.0 / Math.PI) - 90.0F;
-        mc.thePlayer.rotationYaw += MathHelper.wrapAngleTo180_float(
-                targetYaw - mc.thePlayer.rotationYaw);
+        float angle = MathHelper.wrapAngleTo180_float(targetYaw - mc.thePlayer.rotationYaw);
 
-        KeyBinding.setKeyBindState(mc.gameSettings.keyBindForward.getKeyCode(), true);
+        // Passende WASD-Kombination drücken (positiver Winkel = rechts)
+        press(mc.gameSettings.keyBindForward, Math.abs(angle) < 67.5F);
+        press(mc.gameSettings.keyBindBack, Math.abs(angle) > 112.5F);
+        press(mc.gameSettings.keyBindRight, angle > 22.5F && angle < 157.5F);
+        press(mc.gameSettings.keyBindLeft, angle < -22.5F && angle > -157.5F);
 
         // Im Wasser oder in Lava oben bleiben
         if (mc.thePlayer.isInWater() || mc.thePlayer.isInLava()) {
@@ -159,11 +162,18 @@ public class GoBackMod {
         if (walking) {
             walking = false;
             restore(mc.gameSettings.keyBindForward);
+            restore(mc.gameSettings.keyBindBack);
+            restore(mc.gameSettings.keyBindLeft);
+            restore(mc.gameSettings.keyBindRight);
         }
         if (swimming) {
             swimming = false;
             restore(mc.gameSettings.keyBindJump);
         }
+    }
+
+    private void press(KeyBinding key, boolean down) {
+        KeyBinding.setKeyBindState(key.getKeyCode(), down);
     }
 
     // Taste wieder auf den echten Zustand der Tastatur setzen
